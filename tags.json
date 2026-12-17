@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "palettz",
+  "kind": "instrument",
+  "style": "polysynth",
+  "family": "Synth",
+  "tags": ["rompler", "wavetable", "polyphonic", "chorus", "reverb", "keys", "90s", "circuit-bent"],
+  "clap": ["instrument", "synthesizer", "sampler", "stereo"],
+  "vst3": "Instrument|Synth|Sampler"
+}

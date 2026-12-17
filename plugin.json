@@ -1,0 +1,17 @@
+{
+  "name": "Palettz",
+  "manufacturer": "GreasyCratez",
+  "version": "0.2.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "Pltz",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/palettz-arm32.so",
+  "file64": "VST/palettz-arm64.so",
+  "description": "Four-tone palette synthesizer. Each partial has its own wave, filter and two envelopes; the common section has chorus, delay, reverb and a three-band EQ. Drop your own waves and sysex dumps in beside it. Seventy original programs, and a BENT page for the wave ROM, the filter supply and the DAC.",
+  "author": "GreasyCratez",
+  "url": "",
+  "license": "MIT"
+}

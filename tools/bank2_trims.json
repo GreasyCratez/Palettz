@@ -1,0 +1,202 @@
+{
+ "House Piano 92": {
+  "pan": 6,
+  "gain": 0.565
+ },
+ "Crystal Tines": {
+  "pan": 10,
+  "gain": 0.578
+ },
+ "Metal Tines": {
+  "pan": 4,
+  "gain": 0.533
+ },
+ "Throat Clav": {
+  "pan": 3,
+  "gain": 0.925
+ },
+ "Wave Keys": {
+  "pan": 7,
+  "gain": 0.541
+ },
+ "Doo Organ": {
+  "pan": 9,
+  "gain": 0.568
+ },
+ "Garage Organ": {
+  "pan": 0,
+  "gain": 0.528
+ },
+ "Cathedral Stops": {
+  "pan": 7,
+  "gain": 0.678
+ },
+ "Thousand Years": {
+  "pan": -5,
+  "gain": 0.809
+ },
+ "Heavy Pad": {
+  "pan": 3,
+  "gain": 0.731
+ },
+ "Pulse Weather": {
+  "pan": 2,
+  "gain": 0.801
+ },
+ "Long Breath": {
+  "pan": 2,
+  "gain": 0.871
+ },
+ "Northern Lights": {
+  "pan": 9,
+  "gain": 0.669
+ },
+ "Frozen Lake": {
+  "pan": 2,
+  "gain": 0.893
+ },
+ "Planet Dust": {
+  "pan": 1,
+  "gain": 0.888
+ },
+ "Slow Bells": {
+  "pan": 8,
+  "gain": 0.538
+ },
+ "Classic Sweep": {
+  "pan": 3,
+  "gain": 0.945
+ },
+ "Fantasy 91": {
+  "pan": 8,
+  "gain": 0.725
+ },
+ "Acid Daydream": {
+  "pan": 0,
+  "gain": 0.675
+ },
+ "Meat Bass": {
+  "pan": 0,
+  "gain": 0.487
+ },
+ "Rave Bass": {
+  "pan": 0,
+  "gain": 0.801
+ },
+ "Modular Low": {
+  "pan": 0,
+  "gain": 0.747
+ },
+ "Crying Wire": {
+  "pan": 4,
+  "gain": 0.472
+ },
+ "Fusion Lead": {
+  "pan": 2,
+  "gain": 0.519
+ },
+ "Pipe Solo": {
+  "pan": 4,
+  "gain": 0.652
+ },
+ "Analog Horns": {
+  "pan": -3,
+  "gain": 0.8
+ },
+ "Hybrid Bows": {
+  "pan": 18,
+  "gain": 0.697
+ },
+ "Spun Sugar": {
+  "pan": 6,
+  "gain": 0.579
+ },
+ "Nylon Voices": {
+  "pan": -8,
+  "gain": 0.764
+ },
+ "Log Village": {
+  "pan": 6,
+  "gain": 0.838
+ },
+ "Slide 808": {
+  "pan": 0,
+  "gain": 0.403
+ },
+ "Reese Weather": {
+  "pan": -1,
+  "gain": 0.56
+ },
+ "Growl Bass": {
+  "pan": 0,
+  "gain": 0.559
+ },
+ "Amapiano Log": {
+  "pan": 0,
+  "gain": 0.555
+ },
+ "Neon Bass": {
+  "pan": 0,
+  "gain": 0.565
+ },
+ "Future Stack": {
+  "pan": 1,
+  "gain": 0.627
+ },
+ "Hyper Pluck": {
+  "pan": 2,
+  "gain": 1.23
+ },
+ "Afterlight Pluck": {
+  "pan": 4,
+  "gain": 1.0
+ },
+ "Drill Bells": {
+  "pan": 4,
+  "gain": 0.644
+ },
+ "Phonk Cowbell": {
+  "pan": -2,
+  "gain": 2.554
+ },
+ "Deep House Stab": {
+  "pan": 7,
+  "gain": 0.968
+ },
+ "Neon Lead": {
+  "pan": 2,
+  "gain": 0.683
+ },
+ "Melt Lead": {
+  "pan": 0,
+  "gain": 0.444
+ },
+ "Rave Hoover": {
+  "pan": 2,
+  "gain": 0.689
+ },
+ "Lofi Keys": {
+  "pan": 6,
+  "gain": 0.685
+ },
+ "Felt Room": {
+  "pan": 6,
+  "gain": 0.556
+ },
+ "Cloud Choir": {
+  "pan": 2,
+  "gain": 0.867
+ },
+ "Night Drive": {
+  "pan": 4,
+  "gain": 0.795
+ },
+ "Cinema Horns": {
+  "pan": 3,
+  "gain": 0.56
+ },
+ "Broken Toy": {
+  "pan": 10,
+  "gain": 1.0
+ }
+}
