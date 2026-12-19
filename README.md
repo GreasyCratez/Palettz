@@ -1,5 +1,7 @@
 # Palettz
 
+![Palettz](docs/screenshots/palettz.png)
+
 A four-tone palette instrument for the Akai MPC. Each note can sound up to four partials. Each partial has its own wave, pitch, filter and two envelopes. On top of the mix: chorus, delay, reverb, a three-band EQ and a width control. The BENT page slows the clock, requantises the wave, scrambles its address, leaks the envelope, cross-modulates, starves the filter, and shortens the DAC word.
 
 It is modelled on the Roland JD-800: four tones, the published 108-wave list, and a sysex dump you supply yourself. The waves you hear with nothing installed are original. No factory ROM and no factory patch bytes are included.
