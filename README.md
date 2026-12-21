@@ -35,6 +35,10 @@ Seventy programs, starting at **Opening Stack**. The four `Bent:` programs (17-2
 
 Level (parameter 0) is the master volume. The MPC nudges it on load. It does not change the patch.
 
+## 0.2.1
+
+Sounds mode tile and Track Edit icon added. Sound, parameters and Q-Links unchanged. 0.2.1 only adds the tile and icon to 0.2.0, which was tested on the MPC Key 61 (2026-12-17); 0.2.1 itself has not been on an MPC.
+
 ## Fifty more programs — 0.2.0
 
 Programs 21-50 go after the kinds of sound the original workstation is known for. They are our own patches on our own waves: nothing was copied or converted from a factory bank, and they will not match it note for note. 51-70 are current sounds.

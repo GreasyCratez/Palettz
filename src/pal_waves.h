@@ -539,9 +539,9 @@ private:
 #endif
         for (const std::string& d : dirs) takePcm(d);
         for (const std::string& d : dirs) {
-            std::vector<std::string> files;
-            listDir(d, files, nullptr);
-            for (const std::string& f : files) if (endsNoCase(f, ".wav")) takeWav(f);
+            std::vector<std::string> dirFiles;
+            listDir(d, dirFiles, nullptr);
+            for (const std::string& f : dirFiles) if (endsNoCase(f, ".wav")) takeWav(f);
         }
     }
 
