@@ -197,7 +197,7 @@ public:
                 return true;
             }
             if (field == pal::oPan) {
-                if (iv == 0) out = "Center";
+                if (iv == 0) std::snprintf(buf, sizeof buf, "Center");
                 else if (iv < 0) std::snprintf(buf, sizeof buf, "L %d", -iv);
                 else std::snprintf(buf, sizeof buf, "R %d", iv);
                 out = buf;
@@ -253,7 +253,7 @@ private:
         i.name = "Palettz";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('P', 'l', 't', 'z');
-        i.version = 2010;          // 0.2.1 = X*10000 + Y*1000 + Z*10
+        i.version = 2020;          // 0.2.2 = X*10000 + Y*1000 + Z*10
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;

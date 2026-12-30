@@ -49,6 +49,10 @@ struct Voice {
     double pos = 0, pos2 = 0;
     uint32_t rng = 1;
     mpc::dsp::SVF svf1, svf2;
+    // What the last pitch, filter and bias results were computed from (NaN = nothing yet), so an
+    // unchanged input skips the exp2 / tan / pow. Same input, same bits.
+    float semiKey = NAN, fcKey = NAN, resKey = NAN, biasKey = NAN, biasGain = 1;
+    int modeKey = -1;
 };
 
 class Engine {
@@ -71,7 +75,9 @@ public:
         if (sr < 8000.0) sr = 8000.0;
         if (sr > 96000.0) sr = 96000.0;
         sr_ = sr;
-        for (auto& v : voice_) { v.svf1.setSampleRate(sr); v.svf2.setSampleRate(sr); }
+        for (auto& v : voice_) { v.svf1.setSampleRate(sr); v.svf2.setSampleRate(sr); v.fcKey = NAN; }
+        for (auto& c : tc_) c = ToneCache();
+        eqKey_[0] = NAN;
         const float sc = (float)(sr / 44100.0);
         static const int baseL[4] = { 1557, 1617, 1491, 1422 };
         static const int baseR[4] = { 1613, 1681, 1543, 1463 };
@@ -220,31 +226,32 @@ public:
         const float dlyTone = 0.08f + 0.90f * (p.fx.dlyTone / 100.0f);
         const float choHz = 0.08f * std::exp2((p.fx.choRate / 100.0f) * 6.0f);
         const float gateK = std::exp(-dt / (0.10f + p.fx.revTime / 100.0f * 0.22f));
-        float atkI[4], decK[4], relK[4], fatkI[4], fdecK[4], frelK[4], pK0[4], pK1[4], pK2[4];
-        for (int t = 0; t < kTones; ++t) {
-            const Tone& tn = p.tone[t];
-            const float a = envSec(tn.atk), d = envSec(tn.dec), r = envSec(tn.rel);
-            const float fa = envSec(tn.fAtk), fd = envSec(tn.fDec), fr = envSec(tn.fRel);
-            atkI[t] = dt / a; decK[t] = 1.0f - std::exp(-dt / d); relK[t] = 1.0f - std::exp(-dt / r);
-            fatkI[t] = dt / fa; fdecK[t] = 1.0f - std::exp(-dt / fd); frelK[t] = 1.0f - std::exp(-dt / fr);
-            pK0[t] = 1.0f - std::exp(-dt / std::max(0.001f, envSec(p.ex[t].pitchT1)));
-            pK1[t] = 1.0f - std::exp(-dt / std::max(0.001f, envSec(p.ex[t].pitchT2)));
-            pK2[t] = 1.0f - std::exp(-dt / std::max(0.001f, envSec(p.ex[t].pitchT3)));
-        }
+        for (int t = 0; t < kTones; ++t) if (p.tone[t].on || toneInUse(t)) updateTone(t, dt, xmod);
         const float choBase = 0.0075f * (float)sr_;
         const float choDepth = (0.0015f + (p.fx.choDepth / 100.0f) * 0.0085f) * (float)sr_;
 
-        for (int s = 0; s < frames; ++s) {
-            float dryL = 0.0f, dryR = 0.0f;
-            for (int vi = 0; vi < kVoices; ++vi) {
-                Voice& v = voice_[vi];
-                if (!v.active) continue;
-                const Tone& t = p.tone[v.tone];
-                const ToneEx& ex = p.ex[v.tone];
-                stepEnvK(v.stage, v.env, t.sus / 100.0f, atkI[v.tone], decK[v.tone], relK[v.tone], floor);
-                stepEnvK(v.fstage, v.fenv, t.fSus / 100.0f, fatkI[v.tone], fdecK[v.tone], frelK[v.tone], 0.0f);
+        // Voices run one after the other over a short chunk (each stays in registers), then the effects
+        // run over their sum. The order of the additions per sample is the same as voice by voice.
+        for (int from = 0; from < frames; from += kChunk) {
+        const int len = std::min(kChunk, frames - from);
+        float mixL[kChunk] = {}, mixR[kChunk] = {};
+        for (int vi = 0; vi < kVoices; ++vi) {
+            if (!voice_[vi].active) continue;
+            Voice v = voice_[vi];
+            const Tone& t = p.tone[v.tone];
+            const ToneEx& ex = p.ex[v.tone];
+            const ToneCache tc = tc_[v.tone];
+            const float amt = tc.amt;
+            const Wave* w = bank_ ? &bank_->wave[t.wave] : nullptr;
+            const bool wide = w && w->wideRatio != 1.0f;
+            const bool slow = clock > 0.0f;
+            const float* tab = nullptr;
+            double inc = 0.0, inc2 = 0.0;
+            for (int s = 0; s < len; ++s) {
+                stepEnvK(v.stage, v.env, tc.sus, tc.atkI, tc.decK, tc.relK, floor);
+                stepEnvK(v.fstage, v.fenv, tc.fSus, tc.fatkI, tc.fdecK, tc.frelK, 0.0f);
                 if (v.pitchEnv != 0.0f || ex.pitchL0 != 0.0f || ex.pitchL1 != 0.0f || ex.pitchL2 != 0.0f)
-                    stepPitch(v, ex, pK0[v.tone], pK1[v.tone], pK2[v.tone]);
+                    stepPitch(v, ex, tc.pK0, tc.pK1, tc.pK2);
                 if (glide) {
                     const float target = (float)v.note;
                     if (v.glide < target) v.glide = std::min(target, v.glide + portaStep);
@@ -253,7 +260,7 @@ public:
 
                 const bool needLfo = (t.vib != 0.0f) || (mod_ > 0.0f) || (ex.filtLfo != 0.0f) || (ex.ampLfo != 0.0f);
                 if (needLfo) {
-                    if ((v.tick & 7) == 0) v.lfoInc = (0.05f * std::exp2((t.lfo / 100.0f) * 7.2f)) * dt;
+                    if ((v.tick & 7) == 0) v.lfoInc = tc.lfoInc;
                     const float prev = v.lfoPh;
                     v.lfoPh += v.lfoInc;
                     if (v.lfoPh >= 1.0f) v.lfoPh -= 1.0f;
@@ -264,6 +271,7 @@ public:
                     v.lfo = lfoShape(v, ex.lfoWave);
                 } else v.lfo = 0.0f;
 
+                bool retune = s == 0;
                 if ((v.tick & 7) == 0) {
                     float semi = v.glide + (float)p.octave * 12.0f + (float)t.coarse + t.fine * 0.01f + p.tune * 0.01f + bendSemi;
                     if (p.key == 2) {
@@ -272,7 +280,11 @@ public:
                     }
                     if (t.vib != 0.0f || mod_ > 0.0f) semi += (t.vib + mod_ * 30.0f) * v.lfo * 0.01f;
                     if (v.pitchEnv != 0.0f) semi += v.pitchEnv * 0.01f;
-                    v.hz = 440.0f * std::exp2((semi - 69.0f) / 12.0f);
+                    if (semi != v.semiKey) {
+                        v.semiKey = semi;
+                        v.hz = 440.0f * std::exp2((semi - 69.0f) / 12.0f);
+                        retune = true;
+                    }
                     float depth = t.fenv / 50.0f;
                     if (ex.fVel != 0.0f) depth *= 1.0f + (ex.fVel / 50.0f) * (v.ampVel - 0.75f);
                     float fc = (t.cut / 100.0f) * 9.0f + depth * v.fenv * 4.0f;
@@ -281,33 +293,31 @@ public:
                     if (starve > 0.0f) fc -= starve * 3.0f;
                     if (fc > 12.0f) fc = 12.0f;
                     if (fc < -2.0f) fc = -2.0f;
-                    v.cutHz = 30.0f * std::exp2(fc);
                     float r = t.reso / 100.0f;
                     if (starve > 0.0f) r = std::min(1.0f, r + starve * 0.45f);
-                    v.svf1.set(v.cutHz, r * 0.90f);
-                    if (t.mode == 2) v.svf2.set(v.cutHz, 0.15f);
-                    float amt = t.fxm / 100.0f;
-                    if (xmod > 0.0f) amt += xmod;
-                    if (amt > 1.0f) amt = 1.0f;
-                    v.fxmInc = (amt > 0.001f) ? (30.0f * std::exp2(amt * 7.0f)) * dt : 0.0f;
+                    if (fc != v.fcKey || r != v.resKey || t.mode != v.modeKey) {
+                        v.fcKey = fc; v.resKey = r; v.modeKey = t.mode;
+                        v.cutHz = 30.0f * std::exp2(fc);
+                        v.svf1.set(v.cutHz, r * 0.90f);
+                        if (t.mode == 2) v.svf2.set(v.cutHz, 0.15f);
+                    }
+                    v.fxmInc = tc.fxmInc;
                 }
 
                 float y = 0.0f;
-                if (bank_) {
-                    const Wave& w = bank_->wave[t.wave];
-                    const bool slow = clock > 0.0f;
-                    if (w.table) {
-                        const int mip = pickMip(w, v.hz);
-                        y = readTable(w, v.pos, mip, v.hz, addr, slow, clockScale);
-                        if (w.wideRatio != 1.0f) {
-                            const float hzB = v.hz * w.wideRatio;
-                            y = 0.5f * (y + readTable(w, v.pos2, mip, hzB, addr, slow, clockScale));
-                        }
-                    } else y = readPcm(w, v.pos, v.hz, addr, slow, clockScale);
+                if (retune && w) {
+                    if (w->table) {
+                        tab = w->mip[pickMip(*w, v.hz)];
+                        inc = tableInc(*w, v.hz, slow, clockScale);
+                        if (wide) inc2 = tableInc(*w, v.hz * w->wideRatio, slow, clockScale);
+                    } else inc = pcmInc(*w, v.hz, slow, clockScale);
                 }
-                float amt = t.fxm / 100.0f;
-                if (xmod > 0.0f) amt += xmod;
-                if (amt > 1.0f) amt = 1.0f;
+                if (w) {
+                    if (w->table) {
+                        y = readTable(tab, w->mipN, v.pos, inc, addr);
+                        if (wide) y = 0.5f * (y + readTable(tab, w->mipN, v.pos2, inc2, addr));
+                    } else y = readPcm(*w, v.pos, inc, addr);
+                }
                 if (amt > 0.001f) {
                     v.fxmPh += v.fxmInc;
                     if (v.fxmPh >= 1.0f) v.fxmPh -= 1.0f;
@@ -319,7 +329,7 @@ public:
                 else if (t.mode == 1) y = v.svf1.process(y, mpc::dsp::SVF::Mode::Bandpass);
                 else y = v.svf1.process(y, mpc::dsp::SVF::Mode::Highpass);
 
-                float amp = v.env * (t.level / 100.0f) * v.ampVel * kBus;
+                float amp = v.env * tc.level * v.ampVel * kBus;
                 if (t.gainDb < 0) amp *= 0.5f;
                 else if (t.gainDb > 0) amp *= 2.0f;
                 if (ex.ampLfo != 0.0f) amp *= 1.0f + (ex.ampLfo / 50.0f) * 0.4f * v.lfo;
@@ -329,23 +339,27 @@ public:
                     if (ex.biasDir == 0) dist = notes > 0.0f ? notes : 0.0f;
                     else if (ex.biasDir == 1) dist = notes < 0.0f ? -notes : 0.0f;
                     else dist = std::fabs(notes);
-                    amp *= mpc::dsp::dbToGain(ex.biasLevel * dist);
+                    const float db = ex.biasLevel * dist;
+                    if (db != v.biasKey) { v.biasKey = db; v.biasGain = mpc::dsp::dbToGain(db); }
+                    amp *= v.biasGain;
                 }
-                float gL = 0, gR = 0;
-                mpc::dsp::equalPowerPan(t.pan / 50.0f, gL, gR);
-                dryL += y * amp * gL;
-                dryR += y * amp * gR;
+                mixL[s] += y * amp * tc.gL;
+                mixR[s] += y * amp * tc.gR;
                 v.age += dt;
                 v.tick++;
-                if (v.stage == 3 && v.env <= floor + 0.0005f && floor < 0.001f) v.active = false;
+                if (v.stage == 3 && v.env <= floor + 0.0005f && floor < 0.001f) { v.active = false; break; }
             }
+            voice_[vi] = v;
+        }
+        for (int s = 0; s < len; ++s) {
+            const float dryL = mixL[s], dryR = mixR[s];
 
             float oL = dryL, oR = dryR;
             if (choOn) {
                 choL_[(size_t)choW_] = dryL;
                 choR_[(size_t)choW_] = dryR;
-                const float sL = mpc::dsp::fastSin01(choPh_);
-                const float sR = mpc::dsp::fastSin01(choPh_ + 0.25f);
+                const float sL = sin01(choPh_);
+                const float sR = sin01(choPh_ + 0.25f);
                 const float dL = choBase + choDepth * (0.5f + 0.5f * sL);
                 const float dR = choBase + choDepth * (0.5f + 0.5f * sR);
                 float wL = hermite(choL_.data(), choMask, choW_, dL);
@@ -419,8 +433,9 @@ public:
             oL = mpc::dsp::softClip(oL * levelSm_);
             oR = mpc::dsp::softClip(oR * levelSm_);
             if (!std::isfinite(oL) || !std::isfinite(oR)) { bad_ = true; oL = 0; oR = 0; }
-            left[s] = oL;
-            right[s] = oR;
+            left[from + s] = oL;
+            right[from + s] = oR;
+        }
         }
     }
 
@@ -448,6 +463,61 @@ private:
     float gate_ = 0, holdL_ = 0, holdR_ = 0;
     int holdCount_ = 0;
     mpc::dsp::Biquad eqL_[3], eqR_[3];
+
+    static constexpr int kChunk = 64;
+
+    // Per-tone values that only change with a knob.
+    struct ToneCache {
+        float key[13] = { NAN };
+        float atkI = 0, decK = 0, relK = 0, fatkI = 0, fdecK = 0, frelK = 0, pK0 = 0, pK1 = 0, pK2 = 0;
+        float lfoInc = 0, gL = 0, gR = 0, amt = 0, fxmInc = 0;
+        float sus = 0, fSus = 0, level = 0;
+    };
+    ToneCache tc_[kTones];
+    float eqKey_[3] = { NAN, NAN, NAN };
+
+    bool toneInUse(int t) const
+    {
+        for (const auto& v : voice_) if (v.active && v.tone == t) return true;
+        return false;
+    }
+
+    void updateTone(int t, float dt, float xmod)
+    {
+        const Tone& tn = patch_.tone[t];
+        const ToneEx& ex = patch_.ex[t];
+        ToneCache& c = tc_[t];
+        c.sus = tn.sus / 100.0f; c.fSus = tn.fSus / 100.0f; c.level = tn.level / 100.0f;
+        float amt = tn.fxm / 100.0f;
+        if (xmod > 0.0f) amt += xmod;
+        if (amt > 1.0f) amt = 1.0f;
+        const float key[13] = { tn.atk, tn.dec, tn.rel, tn.fAtk, tn.fDec, tn.fRel, ex.pitchT1, ex.pitchT2, ex.pitchT3,
+                                tn.lfo, tn.pan, amt, dt };
+        bool same = true;
+        for (int i = 0; i < 13; ++i) if (key[i] != c.key[i]) same = false;
+        if (same) return;
+        for (int i = 0; i < 13; ++i) c.key[i] = key[i];
+        const float a = envSec(tn.atk), d = envSec(tn.dec), r = envSec(tn.rel);
+        const float fa = envSec(tn.fAtk), fd = envSec(tn.fDec), fr = envSec(tn.fRel);
+        c.atkI = dt / a; c.decK = 1.0f - std::exp(-dt / d); c.relK = 1.0f - std::exp(-dt / r);
+        c.fatkI = dt / fa; c.fdecK = 1.0f - std::exp(-dt / fd); c.frelK = 1.0f - std::exp(-dt / fr);
+        c.pK0 = 1.0f - std::exp(-dt / std::max(0.001f, envSec(ex.pitchT1)));
+        c.pK1 = 1.0f - std::exp(-dt / std::max(0.001f, envSec(ex.pitchT2)));
+        c.pK2 = 1.0f - std::exp(-dt / std::max(0.001f, envSec(ex.pitchT3)));
+        c.lfoInc = (0.05f * std::exp2((tn.lfo / 100.0f) * 7.2f)) * dt;
+        mpc::dsp::equalPowerPan(tn.pan / 50.0f, c.gL, c.gR);
+        c.amt = amt;
+        c.fxmInc = (amt > 0.001f) ? (30.0f * std::exp2(amt * 7.0f)) * dt : 0.0f;
+    }
+
+    // fastSin01 for a phase already in [0, 2), without the floor() library call.
+    static float sin01(float ph)
+    {
+        if (!(ph >= 0.0f && ph < 2.0f)) return mpc::dsp::fastSin01(ph);
+        if (ph >= 1.0f) ph -= 1.0f;
+        const float x = 1.0f - 2.0f * ph;
+        return 4.0f * x * (1.0f - std::fabs(x));
+    }
 
     static void release(Voice& v) { v.stage = 3; v.fstage = 3; v.pstage = 3; }
 
@@ -479,7 +549,7 @@ private:
         if (shape == 1) return v.lfoPh * 2.0f - 1.0f;
         if (shape == 2) return v.lfoPh < 0.5f ? 1.0f : -1.0f;
         if (shape == 3 || shape == 4) return v.sh;
-        return mpc::dsp::fastSin01(v.lfoPh);
+        return sin01(v.lfoPh);
     }
 
     static float velGain(int vel, int curve)
@@ -550,33 +620,46 @@ private:
         return 4;
     }
 
-    float readTable(const Wave& w, double& pos, int mip, float hz, float addr, bool slow, float clockScale) const
+    double tableInc(const Wave& w, float hz, bool slow, float clockScale) const
     {
-        const float* tab = w.mip[mip];
-        const int n = w.mipN;
+        double inc = (double)w.mipN * (double)hz / sr_;
+        if (slow) inc *= (double)clockScale;
+        return inc;
+    }
+
+    double pcmInc(const Wave& w, float hz, bool slow, float clockScale) const
+    {
+        double inc = ((double)w.rate / sr_) * ((double)hz / (double)w.rootHz);
+        if (slow) inc *= (double)clockScale;
+        return inc;
+    }
+
+    // pos is never negative, so its whole part is a plain conversion (no floor() call).
+    static float readTable(const float* tab, int n, double& pos, double inc, float addr)
+    {
         if (!tab || n < 2) return 0.0f;
-        int i0 = (int)pos;
+        const int whole = (int)pos;
+        int i0 = whole;
         if (addr > 0.0f) i0 ^= (int)(addr * 251.0f + 3.0f);
         if (i0 < 0) i0 = -i0;
         i0 &= (n - 1);
         const int i1 = (i0 + 1) & (n - 1);
-        const float frac = (float)(pos - std::floor(pos));
+        const float frac = (float)(pos - (double)whole);
         const float y = tab[i0] + (tab[i1] - tab[i0]) * frac;
-        double inc = (double)n * (double)hz / sr_;
-        if (slow) inc *= (double)clockScale;
         pos += inc;
-        if (pos >= (double)n || pos < 0.0) {
-            pos = std::fmod(pos, (double)n);
-            if (pos < 0.0) pos += (double)n;
+        if (pos >= (double)n) {
+            pos -= (double)n;                                   // exact below 2n, as fmod is
+            if (pos >= (double)n) pos = std::fmod(pos, (double)n);
         }
         return y;
     }
 
-    float readPcm(const Wave& w, double& pos, float hz, float addr, bool slow, float clockScale) const
+    static float readPcm(const Wave& w, double& pos, double inc, float addr)
     {
         if (!w.pcm || w.n < 2) return 0.0f;
         if (pos >= (double)w.n && !(w.loopB > w.loopA + 8)) return 0.0f;
-        int i0 = (int)pos;
+        const int whole = (int)pos;
+        int i0 = whole;
         if (addr > 0.0f) {
             i0 ^= (int)(addr * 251.0f + 3.0f);
             if (i0 < 0) i0 = -i0;
@@ -587,10 +670,8 @@ private:
         }
         int i1 = i0 + 1;
         if (i1 >= w.n) i1 = (w.loopB > w.loopA + 8) ? w.loopA : i0;
-        const float frac = (float)(pos - std::floor(pos));
+        const float frac = (float)(pos - (double)whole);
         const float y = w.pcm[i0] + (w.pcm[i1] - w.pcm[i0]) * frac;
-        double inc = ((double)w.rate / sr_) * ((double)hz / (double)w.rootHz);
-        if (slow) inc *= (double)clockScale;
         pos += inc;
         if (w.loopB > w.loopA + 8 && pos >= (double)w.loopB) {
             const double span = (double)(w.loopB - w.loopA);
@@ -606,7 +687,7 @@ private:
     {
         float r = (float)w - delay;
         const float n = (float)(mask + 1);
-        r = std::fmod(r, n);
+        if (r >= n || r <= -n) r = std::fmod(r, n);
         if (r < 0.0f) r += n;
         const int i = (int)r;
         const float f = r - (float)i;
@@ -641,6 +722,8 @@ private:
 
     void updateEq(const Patch& p)
     {
+        if (p.fx.eqLow == eqKey_[0] && p.fx.eqMid == eqKey_[1] && p.fx.eqHigh == eqKey_[2]) return;
+        eqKey_[0] = p.fx.eqLow; eqKey_[1] = p.fx.eqMid; eqKey_[2] = p.fx.eqHigh;
         using mpc::dsp::BiquadCoeffs;
         const float hi = std::min(6500.0f, (float)sr_ * 0.42f);
         const auto low = std::fabs(p.fx.eqLow) < 0.05f ? BiquadCoeffs::identity()

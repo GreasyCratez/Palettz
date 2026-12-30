@@ -12,7 +12,7 @@ The mix then runs chorus → delay → reverb → 3-band EQ → width → option
 
 24 voices. Same note and partial retriggers. Solo and unison are mono with glide. Portamento glides from the last note. Octave and pitch bend are applied while the note plays; they are not written into the stored note. Sustain (CC 64) holds the release. CC 1 adds to vibrato. CC 7 is a separate MIDI volume, so it does not fight parameter 0.
 
-Pitch, filter coefficients and the FXM rate are refreshed every 8 samples. Envelope one-pole coefficients are computed once per block.
+Pitch, filter coefficients and the FXM rate are checked every 8 samples and recomputed only when their input changed. Envelope one-pole coefficients, pan gains and the EQ are recomputed only when a knob moves. Voices run one after the other in chunks of 64 samples.
 
 ## Waves
 

@@ -4,7 +4,7 @@
 
 A four-tone palette instrument for the Akai MPC. Each note can sound up to four partials. Each partial has its own wave, pitch, filter and two envelopes. On top of the mix: chorus, delay, reverb, a three-band EQ and a width control. The BENT page slows the clock, requantises the wave, scrambles its address, leaks the envelope, cross-modulates, starves the filter, and shortens the DAC word.
 
-It is modelled on the Roland JD-800: four tones, the published 108-wave list, and a sysex dump you supply yourself. The waves you hear with nothing installed are original. No factory ROM and no factory patch bytes are included.
+Four tones over a common section, a list of 108 waves, and it loads a sysex patch dump you supply yourself. The waves you hear with nothing installed are original. No factory ROM and no factory patch bytes are included.
 
 ## Install
 
@@ -34,6 +34,10 @@ Your own presets: `.syx` or `.sysex` files in `Content/Presets`, or in `Palettz 
 Seventy programs, starting at **Opening Stack**. The four `Bent:` programs (17-20) are the same engine with one bend turned up. Programs 21-70 are listed below.
 
 Level (parameter 0) is the master volume. The MPC nudges it on load. It does not change the patch.
+
+## 0.2.2
+
+Lighter on the CPU, same sound. Eight held notes run about 42 % fewer instructions on the 32-bit MPCs (counted under an emulator, not timed on an MPC): pan, wave choice, pitch, filter and envelope values are worked out again only when something changes. The output is bit-identical to 0.2.1 on 32-bit and 64-bit ARM. Fixed: a tone's Pan at centre could show junk characters in place of "Center". Parameters, programs and Q-Links unchanged. Tested on the MPC Key 61 (2026-12-30); CPU load not timed there.
 
 ## 0.2.1
 
@@ -98,7 +102,7 @@ Built and checked on this PC 2026-12-14: `tools/build_all.py` (DSP tests, arm32/
 
 ## UI update — 0.1.2 (slider pages)
 
-Every workstation page is now a bank of the original panel's tall black sliders, drawn to look like the JD-800's, with a small amber LCD under each slider that shows its value. One page per panel section (WG, TVF, TVF ENV, TVA, TVA ENV, plus PALETTE, FX, SETUP); each shows tones A to D side by side as four groups of four sliders. Choice switches (filter mode, key mode, wave gain, reverb type) are stacked lamp buttons in the slider's place. The tone switches A to D stay in the header of every page. No encoders any more.
+Every workstation page is now a bank of tall black sliders, with a small amber LCD under each slider that shows its value. One page per panel section (WG, TVF, TVF ENV, TVA, TVA ENV, plus PALETTE, FX, SETUP); each shows tones A to D side by side as four groups of four sliders. Choice switches (filter mode, key mode, wave gain, reverb type) are stacked lamp buttons in the slider's place. The tone switches A to D stay in the header of every page. No encoders any more.
 
 This breaks the house rule of vertical Q-Link columns on purpose, to stay close to the original: a group of four sliders is one Q-Link **row** (left to right = Q-Links 13 to 16 for the first group, then 9 to 12, 5 to 8 and 1 to 4), banked top row first. BENT keeps its board and its columns. Parameter ids, order, programs and sound are unchanged.
 
@@ -106,7 +110,7 @@ Built and checked on this PC 2026-12-13 (build_all: tests, arm32/arm64, validato
 
 ## UI update — 0.1.1
 
-The panel is redrawn around the JD-800's grey chassis, black ribbed slider caps, black section strips, amber LCD and red switch lamps. All panel artwork is original. The keyboard is omitted to give the MPC's edit area to the controls.
+The panel is redrawn with a grey chassis, black ribbed slider caps, black section strips, amber LCD and red switch lamps. All panel artwork is original. The keyboard is omitted to give the MPC's edit area to the controls.
 
 Every screen bank runs **top to bottom**, matching the Key 61's four physical Q-Links. The PALETTE banks mirror the hardware's Level / Cutoff / Resonance / Attack palette targets, each with tones A–D down the column. TONE and ENV keep A–D as sub-pages under two function keys; there are still six function keys and twelve pages in total. The four tone switches are live buttons at a fixed position above every workstation page. Readouts have their own wide windows; wave names stay visible beside the encoder. Switches follow the continuous controls in their banks.
 
@@ -124,7 +128,7 @@ A single note of Opening Stack is four partials plus chorus, delay and hall. A c
 
 ## Not done / not heard
 
-- Tested on an MPC Key 61 (MPC OS 3.11.0.12) on 2026-12-17 with 0.2.0: it runs the current version. Not tried on a 64-bit (Gen2) MPC or the MPC desktop software.
+- Tested on an MPC Key 61 (MPC OS 3.11.0.12) on 2026-12-17 with 0.2.0 and on 2026-12-30 with 0.2.2. Not tried on a 64-bit (Gen2) MPC or the MPC desktop software.
 - 0.1.0 was installed on the Key 61 (internal drive) on 2026-12-13, but was not rescanned or heard. The 0.1.1 UI build was installed on the Key 61 on 2026-12-13 (not heard). 0.1.2 was never installed. 0.1.3 was installed on the Key 61 on 2026-12-14 (app restarted); not yet seen or heard. 0.1.4 was installed on the Key 61 on 2026-12-14 (app restarted); not yet seen or heard. 0.2.0 was installed on the Key 61 on 2026-12-16 (100 files verified, app restarted 2026-12-17); not yet heard.
 - The sysex map is the published 384-byte exclusive layout. It may be the later model's layout rather than the original workstation's. Chop, wave gain and pan are not in that map, so a dump leaves those at 0 dB, centre, Chop off.
 - Live sysex from a keyboard is ignored. Load a file.
