@@ -35,6 +35,14 @@ Seventy programs, starting at **Opening Stack**. The four `Bent:` programs (17-2
 
 Level (parameter 0) is the master volume. The MPC nudges it on load. It does not change the patch.
 
+## 0.2.4
+
+Your own .syx files can go in `Content/Banks` in the plugin folder. `Content/Presets` still works. Updating the plugin replaces that folder, so keep a copy of your files. Tested on the MPC Key 61 (MPC OS 3.11.0.12).
+
+## 0.2.3
+
+Factory preset volumes evened out, so this plugin matches the other GreasyCratez instruments. Saved projects keep their volume.
+
 ## 0.2.2
 
 Lighter on the CPU, same sound. Eight held notes run about 42 % fewer instructions on the 32-bit MPCs (counted under an emulator, not timed on an MPC): pan, wave choice, pitch, filter and envelope values are worked out again only when something changes. The output is bit-identical to 0.2.1 on 32-bit and 64-bit ARM. Fixed: a tone's Pan at centre could show junk characters in place of "Center". Parameters, programs and Q-Links unchanged. Tested on the MPC Key 61 (2026-12-30); CPU load not timed there.

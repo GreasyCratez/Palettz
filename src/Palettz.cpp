@@ -15,6 +15,7 @@
 // Sysex and wave files are read in the constructor only.
 
 #include "mpc_plugin.h"
+#include "gc_levels.h"
 #include "gc_preset_report.h"   // the MPC's knobs follow a preset pick
 #include "mpc_cc_map.h"
 #include "mpc_resources.h"
@@ -93,7 +94,7 @@ public:
         for (int p = 0; p < pal::kPrograms; ++p) {
             std::vector<float> v((size_t)pal::kParams);
             pal::factoryParams(p, v.data());
-            addProgram(pal::factoryName(p), std::move(v));
+            addProgram(pal::factoryName(p), gclev::level(pal::factoryName(p), std::move(v)));
         }
         loadDumps(folder);
 
@@ -253,7 +254,7 @@ private:
         i.name = "Palettz";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('P', 'l', 't', 'z');
-        i.version = 2020;          // 0.2.2 = X*10000 + Y*1000 + Z*10
+        i.version = 2040;          // 0.2.4 = X*10000 + Y*1000 + Z*10
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -325,6 +326,7 @@ private:
     {
         std::vector<std::string> dirs;
         pal::candidateDirs(folder, dirs);
+        if (!folder.empty()) { dirs.push_back(folder + "/Content/Banks"); dirs.push_back(folder + "/Banks"); }
 #ifndef _WIN32
         std::vector<std::string> topFiles, topSubs;
         pal::WaveBank::listDir("/media", topFiles, &topSubs);
